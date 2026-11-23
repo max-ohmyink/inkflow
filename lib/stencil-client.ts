@@ -8,6 +8,19 @@ import {
   type CatalogFilters,
   type CatalogColorMix,
 } from "../shared/catalog-filters";
+import {
+  LOCAL_FILE_PREFIX,
+  clearDesigns,
+  deleteDesigns,
+  fileKey,
+  getDesign,
+  getFile,
+  listDesigns,
+  putDesign,
+  putFinishedDesign,
+  requestPersistentStorage,
+  type FileKind,
+} from "./design-store";
 
 export type ArtworkSource = "ai";
 export type StencilOption = {
@@ -61,12 +74,14 @@ export type PendingRequest = {
   createdAt: string;
   filters?: CatalogFilters;
 };
-const LIBRARY_KEY = "ohmyink:stencil-library:v1";
+/** Old history list from when jobs lived in a server database; those jobs no longer exist. */
+const LEGACY_LIBRARY_KEY = "ohmyink:stencil-library:v1";
+const MAX_SAVED_DESIGNS = 40;
 const CLIENT_KEY = "ohmyink:device-id:v1";
 const PENDING_KEY = "ohmyink:pending-request:v1";
 
 export function absoluteAsset(url: string): string {
-  if (/^https?:\/\//.test(url)) return url;
+  if (/^(https?:|blob:|data:)/.test(url)) return url;
   return `${getApiBaseUrl()}${url.startsWith("/") ? url : `/${url}`}`;
 }
 export function randomId(): string {
@@ -190,44 +205,175 @@ export async function createStencil(
     createdAt: pending.createdAt,
     filters: pending.filters || { ...DEFAULT_CATALOG_FILTERS },
   };
-  const list = await loadLibrary();
-  await AsyncStorage.setItem(
-    LIBRARY_KEY,
-    JSON.stringify(
-      [saved, ...list.filter((item) => item.id !== saved.id)].slice(0, 40),
-    ),
-  );
+  requestPersistentStorage();
+  await putDesign({ id: saved.id, saved, savedAt: Date.now() });
+  const overflow = (await listDesigns<SavedJob>()).slice(MAX_SAVED_DESIGNS);
+  await deleteDesigns(overflow.map((record) => record.id));
+  overflow.forEach((record) => forgetObjectUrls(record.id));
   await AsyncStorage.removeItem(PENDING_KEY);
   return saved;
 }
+const FILE_FIELDS: readonly [keyof StencilOption, FileKind][] = [
+  ["originalUrl", "original"],
+  ["pngUrl", "stencil"],
+  ["colorUrl", "color"],
+  ["svgUrl", "svg"],
+];
+
+/** Saving files needs IndexedDB and Blob URLs; the native app keeps using the server's URLs. */
+function canKeepFilesLocally(): boolean {
+  try {
+    return (
+      typeof indexedDB !== "undefined" &&
+      indexedDB !== null &&
+      typeof URL !== "undefined" &&
+      typeof URL.createObjectURL === "function"
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** One Blob URL per saved file for this page session, released when the design is deleted. */
+const objectUrls = new Map<string, string>();
+function forgetObjectUrls(jobId: string): void {
+  for (const [key, url] of objectUrls) {
+    if (!key.startsWith(`${jobId}/`)) continue;
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      // Already released.
+    }
+    objectUrls.delete(key);
+  }
+}
+
+/** Turns the stored `local:<key>` file references into Blob URLs the page can show. */
+async function withLocalUrls(job: StencilJob): Promise<StencilJob> {
+  const options = await Promise.all(
+    job.options.map(async (option) => {
+      const next: StencilOption = { ...option };
+      for (const [field] of FILE_FIELDS) {
+        const value = option[field];
+        if (typeof value !== "string" || !value.startsWith(LOCAL_FILE_PREFIX))
+          continue;
+        const key = value.slice(LOCAL_FILE_PREFIX.length);
+        let url = objectUrls.get(key);
+        if (!url) {
+          const blob = await getFile(key);
+          if (!blob) throw new Error("local_file_missing");
+          url = URL.createObjectURL(blob);
+          objectUrls.set(key, url);
+        }
+        (next as Record<string, unknown>)[field] = url;
+      }
+      return next;
+    }),
+  );
+  return { ...job, options };
+}
+
+/** Downloads every file of a finished job and stores the job and files on this device. */
+async function keepFinishedJob(
+  saved: SavedJob,
+  job: StencilJob,
+): Promise<StencilJob> {
+  const files = new Map<string, Blob>();
+  const stored: StencilJob = {
+    ...job,
+    options: await Promise.all(
+      job.options.map(async (option) => {
+        const next: StencilOption = { ...option };
+        for (const [field, kind] of FILE_FIELDS) {
+          const url = option[field];
+          if (typeof url !== "string" || !url) continue;
+          const response = await fetch(absoluteAsset(url));
+          if (!response.ok) throw new Error("file_download_failed");
+          const key = fileKey(job.id, option.index, kind);
+          files.set(key, await response.blob());
+          (next as Record<string, unknown>)[field] =
+            `${LOCAL_FILE_PREFIX}${key}`;
+        }
+        return next;
+      }),
+    ),
+  };
+  const existing = await getDesign<SavedJob>(saved.id);
+  await putFinishedDesign(
+    {
+      id: saved.id,
+      saved,
+      savedAt: existing?.savedAt ?? Date.now(),
+      job: stored,
+    },
+    files,
+  );
+  const local = await withLocalUrls(stored);
+  forgetServerCopy(saved);
+  return local;
+}
+
+/**
+ * Everything is now on this device, so the server copy is deleted at once instead of waiting for
+ * its expiry. Best effort: if this call fails, the server still drops it after its TTL.
+ */
+function forgetServerCopy(saved: SavedJob): void {
+  void fetch(
+    `${getApiBaseUrl()}/api/stencils/${encodeURIComponent(saved.id)}?token=${encodeURIComponent(saved.token)}`,
+    { method: "DELETE" },
+  ).catch(() => undefined);
+}
+
+/**
+ * Local first: a design saved on this device opens from IndexedDB with no network at all. Otherwise
+ * the server is asked; once the job is ready its files are copied here, because the server forgets
+ * them after a while.
+ */
 export async function getStencil(saved: SavedJob): Promise<StencilJob> {
-  return request(
+  if (canKeepFilesLocally()) {
+    const record = await getDesign<SavedJob>(saved.id).catch(() => undefined);
+    if (record?.job) {
+      try {
+        return await withLocalUrls(record.job);
+      } catch {
+        // A file went missing; fall through and try the server once more.
+      }
+    }
+  }
+  const job = await request<StencilJob>(
     `/api/stencils/${encodeURIComponent(saved.id)}?token=${encodeURIComponent(saved.token)}`,
   );
+  if (job.status !== "ready" || !canKeepFilesLocally()) return job;
+  try {
+    return await keepFinishedJob(saved, job);
+  } catch {
+    // Show the server copy now; the next open tries to save it again.
+    return job;
+  }
 }
 export async function loadLibrary(): Promise<SavedJob[]> {
   try {
-    return JSON.parse((await AsyncStorage.getItem(LIBRARY_KEY)) || "[]");
+    await AsyncStorage.removeItem(LEGACY_LIBRARY_KEY);
+  } catch {
+    // Nothing to clean up.
+  }
+  try {
+    return (await listDesigns<SavedJob>()).map((record) => record.saved);
   } catch {
     return [];
   }
 }
-/** Removes one design from this device's history and returns what is left (order preserved). */
+/** Removes one design (and its files) from this device and returns what is left (order kept). */
 export async function removeSavedJob(id: string): Promise<SavedJob[]> {
-  const remaining = (await loadLibrary()).filter((record) => record.id !== id);
-  await AsyncStorage.setItem(LIBRARY_KEY, JSON.stringify(remaining));
-  return remaining;
+  return removeSavedJobs([id]);
 }
-/** Removes several designs from this device's history at once and returns what is left. */
+/** Removes several designs (and their files) from this device and returns what is left. */
 export async function removeSavedJobs(
   ids: readonly string[],
 ): Promise<SavedJob[]> {
-  const drop = new Set(ids);
-  const remaining = (await loadLibrary()).filter(
-    (record) => !drop.has(record.id),
-  );
-  await AsyncStorage.setItem(LIBRARY_KEY, JSON.stringify(remaining));
-  return remaining;
+  await deleteDesigns(ids);
+  ids.forEach(forgetObjectUrls);
+  return loadLibrary();
 }
 export async function checkStudio(): Promise<boolean> {
   try {
@@ -238,5 +384,7 @@ export async function checkStudio(): Promise<boolean> {
   }
 }
 export async function removeLocalHistory(): Promise<void> {
-  await AsyncStorage.multiRemove([LIBRARY_KEY, PENDING_KEY]);
+  await clearDesigns();
+  for (const key of [...objectUrls.keys()]) forgetObjectUrls(key.split("/")[0]);
+  await AsyncStorage.multiRemove([LEGACY_LIBRARY_KEY, PENDING_KEY]);
 }

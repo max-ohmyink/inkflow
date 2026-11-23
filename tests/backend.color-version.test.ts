@@ -34,7 +34,7 @@ vi.mock("../server/stencils/repository", () => ({
 }));
 vi.mock("../server/stencils/platform", () => ({
   generateImage: mocks.generateImage,
-  getCachedStencilDownloadUrl: mocks.getUrl,
+  getStencilObject: mocks.getUrl,
   isStencilPlatformConfigured: vi.fn(() => true),
   putStencilObject: mocks.put,
 }));
@@ -208,7 +208,10 @@ beforeEach(() => {
   ]);
   mocks.put.mockResolvedValue(undefined);
   mocks.save.mockResolvedValue(undefined);
-  mocks.getUrl.mockResolvedValue("https://storage.example.test/object");
+  mocks.getUrl.mockReturnValue({
+    bytes: Buffer.from("stored-file"),
+    contentType: "image/png",
+  });
   mocks.generateImage.mockRejectedValue(
     new Error("provider must not be called"),
   );
@@ -340,7 +343,10 @@ describe("versioned color asset access", () => {
       const colorAsset = await fetch(`${origin}${red.options[0].colorUrl}`, {
         redirect: "manual",
       });
-      expect(colorAsset.status).toBe(307);
+      // Files are served straight from the server's memory, not redirected to a bucket.
+      expect(colorAsset.status).toBe(200);
+      expect(colorAsset.headers.get("content-type")).toContain("image/png");
+      expect(await colorAsset.text()).toBe("stored-file");
       expect(mocks.getUrl).toHaveBeenLastCalledWith(
         `stencils/${readyId}/0-color.png`,
       );

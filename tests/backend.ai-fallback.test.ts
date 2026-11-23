@@ -37,7 +37,7 @@ vi.mock("../server/stencils/repository", () => ({
 }));
 vi.mock("../server/stencils/platform", () => ({
   generateImage: mocks.generate,
-  getCachedStencilDownloadUrl: mocks.getUrl,
+  getStencilObject: mocks.getUrl,
   isStencilPlatformConfigured: vi.fn(() => true),
   putStencilObject: mocks.put,
 }));
@@ -175,7 +175,10 @@ beforeEach(() => {
   mocks.put.mockResolvedValue(undefined);
   mocks.save.mockResolvedValue(undefined);
   mocks.failed.mockResolvedValue(undefined);
-  mocks.getUrl.mockResolvedValue("https://storage.example.test/object");
+  mocks.getUrl.mockReturnValue({
+    bytes: Buffer.from("stored-file"),
+    contentType: "image/png",
+  });
   mocks.generate.mockResolvedValue({
     bytes: Buffer.from("contact-sheet"),
     mimeType: "image/png",

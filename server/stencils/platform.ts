@@ -1,10 +1,7 @@
 import { BlockList, isIP } from "node:net";
 import { lookup } from "node:dns/promises";
-import fs from "node:fs";
-import path from "node:path";
 
 const MAX_GENERATED_IMAGE_BYTES = 20 * 1024 * 1024;
-const UPLOADS_DIR = path.resolve(process.cwd(), "uploads");
 
 export type ImageServiceOriginalImage =
   | {
@@ -371,39 +368,37 @@ function requireAsciiKey(key: string): void {
   }
 }
 
-/** Local storage file path resolver */
-function localStoragePath(key: string): string {
-  requireAsciiKey(key);
-  return path.join(UPLOADS_DIR, key);
-}
+/**
+ * Generated files are kept in this process's memory, never on disk or in a bucket. The guest's
+ * browser downloads them into its own IndexedDB right after the job is ready; the job store drops
+ * them again after its TTL (see repository.ts).
+ */
+type StoredObject = { bytes: Buffer; contentType: string };
+const objects = new Map<string, StoredObject>();
 
-export function getLocalFilePath(key: string): string | null {
-  const filePath = localStoragePath(key);
-  return fs.existsSync(filePath) ? filePath : null;
-}
-
-/** Stores an explicitly named, stable application key on local disk. */
+/** Stores an explicitly named, stable application key in memory. */
 export async function putStencilObject(
   key: string,
   bytes: Buffer,
-  _contentType: string,
+  contentType: string,
 ): Promise<void> {
   try {
-    const filePath = localStoragePath(key);
-    const dir = path.dirname(filePath);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-    await fs.promises.writeFile(filePath, bytes);
-  } catch (err) {
+    requireAsciiKey(key);
+    objects.set(key, { bytes: Buffer.from(bytes), contentType });
+  } catch {
     throw new PlatformServiceError("storage_upload_failed");
   }
 }
 
-/** Returns the local `/uploads` URL for a stored key. */
-export async function getCachedStencilDownloadUrl(
-  key: string,
-): Promise<string> {
+/** Reads a stored file back, or undefined when it was never stored or has expired. */
+export function getStencilObject(key: string): StoredObject | undefined {
   requireAsciiKey(key);
-  return `/uploads/${key.replace(/\\/g, "/")}`;
+  return objects.get(key);
+}
+
+/** Forgets every stored file whose key starts with the prefix (one job's folder). */
+export function deleteStencilObjects(prefix: string): void {
+  for (const key of objects.keys()) {
+    if (key.startsWith(prefix)) objects.delete(key);
+  }
 }

@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import type { InsertStencilOption } from "../../drizzle/schema";
 import {
   DEFAULT_CATALOG_FILTERS,
   variationCount,
@@ -46,6 +45,8 @@ import {
   markJobGenerating,
   markJobProcessing,
   saveReadyStencilOptions,
+  sweepExpiredStencilJobs,
+  type InsertStencilOption,
   type StencilJobRow,
 } from "./repository";
 
@@ -484,7 +485,7 @@ async function prepareAiOptions(
 /** Explicit retry is intentionally a new POST/request; provider work is never retried automatically. */
 export async function runStencilJob(jobId: string): Promise<void> {
   try {
-    // The job fields came from our database after request validation, never from a client-supplied URL.
+    // The job fields came from the job store after request validation, never from a client-supplied URL.
     const job = await findStencilJob(jobId);
     if (!job || job.status !== "queued") return;
 
@@ -522,13 +523,14 @@ export async function runStencilJob(jobId: string): Promise<void> {
         error instanceof ColorVersionError ? error.message : SAFE_AI_FAILURE,
       );
     } catch {
-      // The database may be unavailable; no storage error is ever sent to the guest.
+      // No storage error is ever sent to the guest.
     }
   }
 }
 
-/** Called before listening. Queued AI jobs are recovered; any non-AI (old catalog) row fails safely when run. */
+/** Called before listening. Jobs live in memory, so this also starts the expiry sweep. */
 export async function startStencilWorker(): Promise<void> {
+  setInterval(() => sweepExpiredStencilJobs(), 5 * 60_000).unref();
   await failOrphanedInProcessStencilJobs();
   const queued = await listQueuedStencilJobs();
   for (const job of queued)

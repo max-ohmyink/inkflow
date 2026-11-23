@@ -12,12 +12,10 @@ import {
   parseStencilInput,
   StencilInputError,
 } from "./prompt";
-import {
-  getCachedStencilDownloadUrl,
-  isStencilPlatformConfigured,
-} from "./platform";
+import { getStencilObject, isStencilPlatformConfigured } from "./platform";
 import { potraceIsAvailable, stencilProcessingConfig } from "./imageProcessor";
 import {
+  deleteFinishedStencilJob,
   findStencilJob,
   listStencilOptions,
   type StencilJobRow,
@@ -199,7 +197,7 @@ function parseOptionIndex(raw: string): number | undefined {
   return Number.isInteger(value) && value >= 0 && value < 4 ? value : undefined;
 }
 
-async function redirectAsset(
+async function sendAsset(
   req: Request,
   res: Response,
   kind: "stencil" | "original" | "svg" | "color",
@@ -240,9 +238,14 @@ async function redirectAsset(
       res.status(404).json({ error: "asset_not_found" });
       return;
     }
-    const signedUrl = await getCachedStencilDownloadUrl(key);
+    const stored = getStencilObject(key);
+    if (!stored) {
+      // The server only keeps files until the browser has saved them; after that they are gone.
+      res.status(404).json({ error: "asset_not_found" });
+      return;
+    }
     res.set("Cache-Control", "private, no-store");
-    res.redirect(307, signedUrl);
+    res.type(stored.contentType).send(stored.bytes);
   } catch {
     res.status(503).json({ error: "asset_unavailable" });
   }
@@ -333,7 +336,8 @@ export function registerStencilRoutes(app: Express): void {
         aiGeneration: true,
         sourcePolicy: { selection: "ai_only" },
         guestFilters: true,
-        durableStorage: isStencilPlatformConfigured(),
+        durableStorage: false,
+        browserStorage: "indexeddb",
         vectorSvg: await potraceIsAvailable(),
       },
     });
@@ -379,16 +383,28 @@ export function registerStencilRoutes(app: Express): void {
     }
   });
 
+  // The browser has saved the design in IndexedDB: forget the server copy right away.
+  app.delete("/api/stencils/:id", async (req, res) => {
+    const job = await authorizedJob(req, res);
+    if (!job) return;
+    const outcome = await deleteFinishedStencilJob(job.id);
+    if (outcome === "active") {
+      res.status(409).json({ error: "job_in_progress" });
+      return;
+    }
+    res.status(204).end();
+  });
+
   app.get("/api/stencils/:id/options/:index-original.png", (req, res) => {
-    void redirectAsset(req, res, "original");
+    void sendAsset(req, res, "original");
   });
   app.get("/api/stencils/:id/options/:index-color.png", (req, res) => {
-    void redirectAsset(req, res, "color");
+    void sendAsset(req, res, "color");
   });
   app.get("/api/stencils/:id/options/:index.png", (req, res) => {
-    void redirectAsset(req, res, "stencil");
+    void sendAsset(req, res, "stencil");
   });
   app.get("/api/stencils/:id/options/:index.svg", (req, res) => {
-    void redirectAsset(req, res, "svg");
+    void sendAsset(req, res, "svg");
   });
 }

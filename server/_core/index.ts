@@ -28,13 +28,6 @@ async function startServer() {
     res.status(404).json({ error: "not_found" });
   });
 
-  const uploadsDir = path.resolve(process.cwd(), "uploads");
-  app.use("/uploads", express.static(uploadsDir));
-  // Missing artwork must be a real 404, not the SPA's index.html served as an image.
-  app.use("/uploads", (_req, res) => {
-    res.status(404).json({ error: "not_found" });
-  });
-
   const webBuild = path.resolve(process.cwd(), "web-build");
   if (existsSync(webBuild)) {
     app.use(express.static(webBuild));

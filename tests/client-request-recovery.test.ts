@@ -25,6 +25,7 @@ vi.mock("expo-crypto", () => ({
 }));
 vi.mock("../constants/api", () => ({ getApiBaseUrl: () => "" }));
 import { createStencil, loadPendingRequest } from "../lib/stencil-client";
+import { putDesign, resetMemoryDesignStore } from "../lib/design-store";
 const key = "ohmyink:pending-request:v1";
 const filters = {
   ...DEFAULT_CATALOG_FILTERS,
@@ -33,6 +34,7 @@ const filters = {
 };
 beforeEach(() => {
   mocks.store.clear();
+  resetMemoryDesignStore();
   vi.clearAllMocks();
   mocks.random.mockResolvedValue(new Uint8Array(32).fill(6));
   vi.stubGlobal("fetch", mocks.fetch);
@@ -121,14 +123,20 @@ describe("history removal", () => {
     medium: "blackwork" as const,
     createdAt: "2026-11-19T08:00:00.000Z",
   });
+  /** Saves designs so the first id is the newest, like the History page lists them. */
+  const seed = async (ids: string[]) => {
+    for (const [position, id] of ids.entries())
+      await putDesign({
+        id,
+        saved: record(id),
+        savedAt: 1_000_000 - position,
+      });
+  };
 
   it("removes only the chosen design, keeps the order of the rest and ignores unknown ids", async () => {
     const { loadLibrary, removeSavedJob } =
       await import("../lib/stencil-client");
-    mocks.store.set(
-      "ohmyink:stencil-library:v1",
-      JSON.stringify([record("a"), record("b"), record("c")]),
-    );
+    await seed(["a", "b", "c"]);
 
     const afterRemoval = await removeSavedJob("b");
     expect(afterRemoval.map((item) => item.id)).toEqual(["a", "c"]);
@@ -145,10 +153,7 @@ describe("history removal", () => {
   it("removes many designs at once and leaves the rest in order", async () => {
     const { loadLibrary, removeSavedJobs } =
       await import("../lib/stencil-client");
-    mocks.store.set(
-      "ohmyink:stencil-library:v1",
-      JSON.stringify(["a", "b", "c", "d", "e"].map(record)),
-    );
+    await seed(["a", "b", "c", "d", "e"]);
     const left = await removeSavedJobs(["b", "d", "missing"]);
     expect(left.map((item) => item.id)).toEqual(["a", "c", "e"]);
     expect((await loadLibrary()).map((item) => item.id)).toEqual([
@@ -157,5 +162,22 @@ describe("history removal", () => {
       "e",
     ]);
     expect(await removeSavedJobs(["a", "c", "e"])).toEqual([]);
+  });
+
+  it("keeps a new request in the device history, newest first", async () => {
+    const { loadLibrary } = await import("../lib/stencil-client");
+    await seed(["older"]);
+    mocks.fetch.mockResolvedValueOnce({
+      ok: true,
+      status: 202,
+      json: async () => ({ id: "fresh-job" }),
+    });
+    await createStencil("heart", "fine_line", "blackwork", "fresh");
+    expect((await loadLibrary()).map((item) => item.id)).toEqual([
+      "fresh-job",
+      "older",
+    ]);
+    // The old history list from the database days is not used any more.
+    expect(mocks.store.has("ohmyink:stencil-library:v1")).toBe(false);
   });
 });

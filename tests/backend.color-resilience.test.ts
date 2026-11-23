@@ -56,7 +56,7 @@ vi.mock("../server/stencils/repository", () => ({
 vi.mock("../server/stencils/platform", () => ({
   PlatformServiceError: mocks.PlatformServiceError,
   generateImage: mocks.generate,
-  getCachedStencilDownloadUrl: mocks.getUrl,
+  getStencilObject: mocks.getUrl,
   isStencilPlatformConfigured: vi.fn(() => true),
   putStencilObject: mocks.put,
 }));
@@ -177,7 +177,10 @@ beforeEach(() => {
     bytes: Buffer.from("source-contact-sheet"),
     mimeType: "image/png",
   });
-  mocks.getUrl.mockResolvedValue("https://storage.example.test/object");
+  mocks.getUrl.mockReturnValue({
+    bytes: Buffer.from("stored-file"),
+    contentType: "image/png",
+  });
   mocks.options.mockResolvedValue([]);
   mocks.put.mockResolvedValue(undefined);
   mocks.save.mockResolvedValue(undefined);
