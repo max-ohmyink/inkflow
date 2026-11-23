@@ -442,25 +442,6 @@ export default function StudioScreen() {
             inHistory={tab === "library"}
             onHistory={() => changeTab("library")}
             onNew={newDesign}
-            status={
-              tab === "create" ? (
-                <View style={s.liveBadge}>
-                  <View
-                    style={[
-                      s.liveDot,
-                      (online === false || offline) && {
-                        backgroundColor: C.red,
-                      },
-                    ]}
-                  />
-                  <Text style={s.liveText}>
-                    {offline
-                      ? "BLOOMBERG DAY 2026 · OFFLINE"
-                      : "BLOOMBERG DAY 2026 · LIVE"}
-                  </Text>
-                </View>
-              ) : undefined
-            }
           />
           {tab === "create" && (
             <>
@@ -792,23 +773,6 @@ const s = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-  },
-  liveBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-    borderWidth: 1,
-    borderColor: C.dark,
-    paddingVertical: 7,
-    paddingHorizontal: 10,
-    borderRadius: 4,
-  },
-  liveDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.yellow },
-  liveText: {
-    color: C.accentInk,
-    fontFamily: F.bold,
-    fontSize: 8,
-    letterSpacing: 1.25,
   },
   introNote: {
     color: C.muted,

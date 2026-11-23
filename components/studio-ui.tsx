@@ -5,14 +5,11 @@ import Head from "expo-router/head";
 
 export type StudioTab = "create" | "library" | "settings";
 export function StudioHeader({
-  status,
   historyCount,
   inHistory,
   onHistory,
   onNew,
 }: {
-  /** Optional live/offline badge shown beside the brand. */
-  status?: React.ReactNode;
   /** Number of designs saved on this device. */
   historyCount: number;
   /** True on the History page, where the button becomes "New design". */
@@ -25,10 +22,6 @@ export function StudioHeader({
       <Head>
         <title>AI Tattoo</title>
       </Head>
-      <View style={s.brand}>
-        <Text style={s.brandLabel}>Bloomberg Day 2026</Text>
-        {status}
-      </View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={
@@ -149,6 +142,7 @@ const s = StyleSheet.create({
   },
   brandDivider: { width: 1, height: 40, backgroundColor: C.dark },
   headerButton: {
+    marginLeft: "auto",
     minHeight: 42,
     flexDirection: "row",
     alignItems: "center",

@@ -1,6 +1,5 @@
 import { ImageSourcePropType } from "react-native";
 
-// Bloomberg Day 2026 toolkit, page 5.
 export const C = {
   bg: "#FFECDE",
   cream: "#FFECDE",
