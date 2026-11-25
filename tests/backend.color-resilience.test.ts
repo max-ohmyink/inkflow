@@ -206,38 +206,32 @@ describe("optional filled color resilience", () => {
 
     await runStencilJob(id);
 
-    expect(mocks.color).toHaveBeenCalledTimes(4);
+    expect(mocks.color).toHaveBeenCalledTimes(2);
     expect(mocks.failed).not.toHaveBeenCalled();
     expect(mocks.save).toHaveBeenCalledOnce();
     const [savedId, savedOptions, readyPrompt] = mocks.save.mock.calls[0];
     expect(savedId).toBe(id);
-    expect(savedOptions).toHaveLength(4);
+    expect(savedOptions).toHaveLength(2);
     expect(JSON.parse(readyPrompt).optionColorTreatments).toEqual([
       "unavailable",
-      "filled",
-      "filled",
       "filled",
     ]);
     expect(
       mocks.put.mock.calls.filter(([key]) =>
         String(key).endsWith("-original.png"),
       ),
-    ).toHaveLength(4);
+    ).toHaveLength(2);
     expect(
       mocks.put.mock.calls.filter(([key]) =>
         String(key).endsWith("-stencil.png"),
       ),
-    ).toHaveLength(4);
+    ).toHaveLength(2);
     expect(
       mocks.put.mock.calls
         .filter(([key]) => String(key).endsWith("-color.png"))
         .map(([key]) => key)
         .sort(),
-    ).toEqual([
-      `stencils/${id}/1-color.png`,
-      `stencils/${id}/2-color.png`,
-      `stencils/${id}/3-color.png`,
-    ]);
+    ).toEqual([`stencils/${id}/1-color.png`]);
     expect(console.warn).toHaveBeenCalledWith("[color-version-unavailable]", {
       jobId: id,
       index: 0,
@@ -319,7 +313,7 @@ describe("optional filled color resilience", () => {
     expect(mocks.save).toHaveBeenCalledOnce();
     expect(
       JSON.parse(mocks.save.mock.calls[0][2]).optionColorTreatments,
-    ).toEqual(["unavailable", "unavailable", "unavailable", "unavailable"]);
+    ).toEqual(["unavailable", "unavailable"]);
     expect(
       mocks.put.mock.calls.some(([key]) =>
         String(key).endsWith("-original.png"),
@@ -383,8 +377,11 @@ describe("optional filled color resilience", () => {
       "unavailable",
       "filled",
     ]);
+    expect(() => persistActualColorTreatments(aiPrompt, [])).toThrow(
+      "color_outcomes_invalid",
+    );
     expect(() =>
-      persistActualColorTreatments(aiPrompt, ["unavailable"]),
+      persistActualColorTreatments(aiPrompt, Array(5).fill("unavailable")),
     ).toThrow("color_outcomes_invalid");
   });
 });

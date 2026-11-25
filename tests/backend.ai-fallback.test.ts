@@ -84,7 +84,6 @@ const baseInput = {
 
 function aiPrompt(
   colorMode: "any" | "monochrome" | "red_accent" = "any",
-  variations?: number,
 ): string {
   return createAiJobPrompt({
     version: 1,
@@ -96,7 +95,6 @@ function aiPrompt(
       category: "all",
       artStyle: "fine_line",
       colorMix: colorMode,
-      ...(variations === undefined ? {} : { variations }),
     },
     colorMode,
     fillEnclosedRegions: true,
@@ -303,9 +301,9 @@ describe("persisted AI fallback", () => {
     ).length;
 
   it("asks again for the missing designs when duplicates are dropped, then renumbers", async () => {
-    // First sheet: only 2 distinct designs. The top-up sheet brings the other 2.
+    // First sheet: only 1 distinct design. The top-up sheet brings the other one.
     mocks.unique
-      .mockImplementationOnce(async (quadrants) => quadrants.slice(0, 2))
+      .mockImplementationOnce(async (quadrants) => quadrants.slice(0, 1))
       .mockImplementationOnce(async (quadrants) => quadrants.slice(0, 4));
     mocks.findJob.mockResolvedValue(job(aiPrompt()));
 
@@ -313,12 +311,12 @@ describe("persisted AI fallback", () => {
 
     expect(mocks.failed).not.toHaveBeenCalled();
     expect(mocks.generate).toHaveBeenCalledTimes(2);
-    expect(originalUploads()).toBe(4);
-    expect(savedIndexes()).toEqual([0, 1, 2, 3]);
+    expect(originalUploads()).toBe(2);
+    expect(savedIndexes()).toEqual([0, 1]);
   });
 
   it("stops after the extra rounds and keeps what it has when duplicates never go away", async () => {
-    mocks.unique.mockImplementation(async (quadrants) => quadrants.slice(0, 2));
+    mocks.unique.mockImplementation(async (quadrants) => quadrants.slice(0, 1));
     mocks.findJob.mockResolvedValue(job(aiPrompt()));
 
     await runStencilJob(id);
@@ -326,12 +324,12 @@ describe("persisted AI fallback", () => {
     // One call plus two top-ups, never more.
     expect(mocks.generate).toHaveBeenCalledTimes(3);
     expect(mocks.failed).not.toHaveBeenCalled();
-    expect(savedIndexes()).toEqual([0, 1]);
-    expect(originalUploads()).toBe(2);
+    expect(savedIndexes()).toEqual([0]);
+    expect(originalUploads()).toBe(1);
   });
 
   it("keeps the designs it already has when a top-up call fails", async () => {
-    mocks.unique.mockImplementation(async (quadrants) => quadrants.slice(0, 2));
+    mocks.unique.mockImplementation(async (quadrants) => quadrants.slice(0, 1));
     mocks.generate
       .mockResolvedValueOnce({
         bytes: Buffer.from("sheet"),
@@ -343,11 +341,11 @@ describe("persisted AI fallback", () => {
     await runStencilJob(id);
 
     expect(mocks.failed).not.toHaveBeenCalled();
-    expect(savedIndexes()).toEqual([0, 1]);
+    expect(savedIndexes()).toEqual([0]);
   });
 
-  it("makes exactly the requested number of designs from one sheet", async () => {
-    mocks.findJob.mockResolvedValue(job(aiPrompt("any", 2)));
+  it("makes exactly 2 designs from one sheet", async () => {
+    mocks.findJob.mockResolvedValue(job(aiPrompt()));
 
     await runStencilJob(id);
 
@@ -359,22 +357,7 @@ describe("persisted AI fallback", () => {
     expect(originalUploads()).toBe(2);
   });
 
-  it("makes one design from one full-frame image, with no sheet to split", async () => {
-    mocks.findJob.mockResolvedValue(job(aiPrompt("any", 1)));
-
-    await runStencilJob(id);
-
-    expect(mocks.generate).toHaveBeenCalledOnce();
-    const prompt = mocks.generate.mock.calls[0][0] as string;
-    expect(prompt).toContain("Create 1 tattoo design of nebula.");
-    expect(prompt).toContain("Exactly 1 artwork");
-    expect(prompt).not.toContain("2x2");
-    expect(mocks.split).not.toHaveBeenCalled();
-    expect(mocks.single).toHaveBeenCalledOnce();
-    expect(savedIndexes()).toEqual([0]);
-  });
-
-  it("generates one 2x2 contact sheet, stores four separate originals, and prepares four AI options", async () => {
+  it("generates one 2x2 contact sheet, keeps two separate originals, and prepares two AI options", async () => {
     mocks.findJob.mockResolvedValue(job(aiPrompt()));
 
     await runStencilJob(id);
@@ -395,14 +378,12 @@ describe("persisted AI fallback", () => {
       mocks.put.mock.calls.filter(([key]) =>
         String(key).endsWith("-original.png"),
       ),
-    ).toHaveLength(4);
+    ).toHaveLength(2);
     expect(mocks.save).toHaveBeenCalledWith(
       id,
       expect.arrayContaining([
         expect.objectContaining({ optionIndex: 0 }),
         expect.objectContaining({ optionIndex: 1 }),
-        expect.objectContaining({ optionIndex: 2 }),
-        expect.objectContaining({ optionIndex: 3 }),
       ]),
     );
     expect(mocks.failed).not.toHaveBeenCalled();
@@ -553,12 +534,10 @@ describe("public source and color compatibility", () => {
     mocks.findJob.mockResolvedValue(job(aiPrompt("red_accent")));
     await runStencilJob(id);
     expect(mocks.failed).not.toHaveBeenCalled();
-    expect(mocks.generate).toHaveBeenCalledTimes(5);
+    expect(mocks.generate).toHaveBeenCalledTimes(3);
     const [readyJobId, options, actualPrompt] = mocks.save.mock.calls[0];
     expect(readyJobId).toBe(id);
     expect(JSON.parse(actualPrompt).optionColorTreatments).toEqual([
-      "ink_only",
-      "filled",
       "ink_only",
       "filled",
     ]);
@@ -573,7 +552,7 @@ describe("public source and color compatibility", () => {
         payload.options.map(
           (option: { colorTreatment: string }) => option.colorTreatment,
         ),
-      ).toEqual(["ink_only", "filled", "ink_only", "filled"]);
+      ).toEqual(["ink_only", "filled"]);
       expect(
         payload.options.every(
           (option: { source: string }) => option.source === "ai",

@@ -1,5 +1,4 @@
 import {
-  variationCount,
   type CatalogArtStyle,
   type CatalogFilters,
 } from "../../shared/catalog-filters";
@@ -21,7 +20,6 @@ export function aiFallbackStyleForArtStyle(
 ): StencilStyle {
   switch (artStyle) {
     case "fine_line":
-    case "engraving":
     case "watercolor":
     case "lettering":
       return "fine_line";
@@ -52,10 +50,8 @@ const NEGATIVES =
 const DISTINCT =
   "Variety: every variation must be clearly different from all the others in its pose, composition and shapes. Never repeat a design, and never show the same design flipped, mirrored or facing the other way.";
 
-/** One design asks for a single full-frame image; two to four share one 2x2 sheet. */
-export function artworksPerImage(filters: CatalogFilters | undefined): 1 | 4 {
-  return variationCount(filters) === 1 ? 1 : 4;
-}
+/** Designs are drawn on one 2x2 sheet; the first unique ones are kept. */
+export const ARTWORKS_PER_IMAGE = 4;
 
 /** Shared composition: premium, finished flash by a master artist. */
 const COMPOSITION =
@@ -98,18 +94,6 @@ const BLACKWORK: Direction = {
     "Colors: 100% solid black ink only on a pure white background, with no other color and no grey.",
 };
 
-/**
- * Engraving / etching, as in the woodcut-style hand reference: form built only from short, thin
- * strokes. Black ink only, like blackwork.
- */
-const ENGRAVING: Direction = {
-  look: "Style: classic engraving and etching tattoo, like an old woodcut or copperplate print. A clean, thin black contour defines the shape, and all the volume and shading come from rows of short, thin, finely cut strokes: parallel hatch marks that curve to follow the form, tightly spaced where the shape turns into shadow and widely spaced or left open where the light hits it. Every stroke is a short, slender dash with tapered ends, evenly thin and consistent, never one long continuous line, with crisp white gaps between the strokes. Precise, meticulous, high-contrast and elegant, with a rich sense of depth and form.",
-  color:
-    "Colors: 100% black ink only on a pure white background, with no other color and no grey.",
-  negatives:
-    "--no solid black fills; --no thick or bold strokes; --no grey washes or gradients; --no dots or stippling; --no color",
-};
-
 /** Tribal, as in the flowing tribal-sleeve reference. */
 const TRIBAL: Direction = {
   look: "Style: bold tribal tattoo built from sweeping, interlocking solid black forms with sharp tapered tips, flowing curves and spiral curls, like a refined Polynesian-inspired or neo-tribal design. Crisp negative space between the shapes, rhythmic symmetry where the subject allows, and refined pattern detail that follows the flow of the form. Powerful and elegant.",
@@ -138,8 +122,6 @@ function directionFor(artStyle: CatalogArtStyle | undefined): Direction {
       return NEO_TRADITIONAL;
     case "blackwork":
       return BLACKWORK;
-    case "engraving":
-      return ENGRAVING;
     case "tribal":
       return TRIBAL;
     case "watercolor":
@@ -182,18 +164,10 @@ export function compileAiFallbackGenerationPrompt(input: {
   const artStyle = input.filters?.artStyle;
   const direction = directionFor(artStyle);
   const palette =
-    artStyle === "blackwork" || artStyle === "engraving"
-      ? ""
-      : selectedPaletteInstruction(input.filters);
+    artStyle === "blackwork" ? "" : selectedPaletteInstruction(input.filters);
   const color = palette || direction.color;
 
-  const single = artworksPerImage(input.filters) === 1;
-  const intro = single
-    ? `Create 1 tattoo design of ${input.concept}.`
-    : `Create 4 distinct tattoo design variations of ${input.concept}.`;
-  const variety = single ? "" : `\n${DISTINCT}`;
-
-  return `${intro}\n${direction.look} ${color}\n${direction.composition ?? COMPOSITION}${variety}\n\n${layoutInstructionsFor(single ? 1 : 4)}\n${direction.negatives ? `${NEGATIVES.slice(0, -1)}; ${direction.negatives.replace(/^--no /, "--no ")}.` : NEGATIVES}`;
+  return `Create 4 distinct tattoo design variations of ${input.concept}.\n${direction.look} ${color}\n${direction.composition ?? COMPOSITION}\n${DISTINCT}\n\n${layoutInstructionsFor(4)}\n${direction.negatives ? `${NEGATIVES.slice(0, -1)}; ${direction.negatives.replace(/^--no /, "--no ")}.` : NEGATIVES}`;
 }
 
 /**

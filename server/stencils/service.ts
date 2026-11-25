@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import {
   DEFAULT_CATALOG_FILTERS,
-  variationCount,
+  VARIATION_COUNT,
   type CatalogColorMix,
   type CatalogFilters,
 } from "../../shared/catalog-filters";
@@ -11,7 +11,7 @@ import {
 } from "../../shared/family-designs";
 import {
   aiFallbackMetadataInput,
-  artworksPerImage,
+  ARTWORKS_PER_IMAGE,
   compileAiFallbackGenerationPrompt,
 } from "./aiFallback";
 import {
@@ -408,14 +408,14 @@ async function prepareAiOptions(
   color: ColorIntent,
   outcomes?: ActualColorTreatment[],
 ): Promise<InsertStencilOption[]> {
-  const wanted = variationCount(metadata.filters);
-  const perImage = artworksPerImage(metadata.filters);
+  const wanted = VARIATION_COUNT;
+  const perImage = ARTWORKS_PER_IMAGE;
   const prompt = compileAiFallbackGenerationPrompt({
     concept: metadata.concept,
     style: metadata.style,
     filters: metadata.filters,
   });
-  const { splitContactSheet, singleDesign, uniqueQuadrants } =
+  const { splitContactSheet, uniqueQuadrants } =
     await import("./imageProcessor");
 
   // Every design the guest sees must be different (a mirrored copy counts as the same). Duplicates
@@ -426,10 +426,7 @@ async function prepareAiOptions(
     try {
       // One provider generation per round; no model is hardcoded.
       const generated = await generateImage(prompt);
-      fresh =
-        perImage === 1
-          ? await singleDesign(generated.bytes)
-          : await splitContactSheet(generated.bytes);
+      fresh = await splitContactSheet(generated.bytes);
     } catch (error) {
       // A failed top-up must not throw away designs we already have.
       if (round > 0 && unique.length > 0) {

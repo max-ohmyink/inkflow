@@ -293,13 +293,6 @@ export function registerStencilRoutes(app: Express): void {
                 default: "any",
                 optional: true,
               },
-              variations: {
-                type: "integer",
-                minimum: 1,
-                maximum: 4,
-                default: 4,
-                optional: true,
-              },
               inkColors: {
                 type: "array",
                 values: TATTOO_INKS.map((ink) => ink.id),

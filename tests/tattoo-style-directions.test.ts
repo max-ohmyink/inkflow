@@ -18,7 +18,6 @@ const STYLED = [
   "traditional",
   "neo_traditional",
   "blackwork",
-  "engraving",
   "tribal",
   "watercolor",
   "japanese",
@@ -53,7 +52,6 @@ describe("tattoo style directions", () => {
       { id: "traditional", label: "Traditional" },
       { id: "watercolor", label: "Watercolor" },
       { id: "blackwork", label: "Blackwork" },
-      { id: "engraving", label: "Engraving" },
       { id: "japanese", label: "Japanese" },
       { id: "neo_traditional", label: "Neo-Traditional" },
       { id: "tribal", label: "Tribal" },
@@ -104,7 +102,6 @@ describe("tattoo style directions", () => {
       traditional: "classic American traditional tattoo flash at master level",
       neo_traditional: "ornate neo-traditional tattoo",
       blackwork: "blackwork tattoo rendered entirely in 100% black ink",
-      engraving: "classic engraving and etching tattoo",
       tribal: "bold tribal tattoo",
       watercolor: "artistic watercolor tattoo",
       japanese: "traditional Japanese irezumi tattoo",
@@ -124,11 +121,6 @@ describe("tattoo style directions", () => {
       "from fine, precise linework to bold strokes",
     );
     expect(blackStyleText).not.toMatch(/spiral|interlocking|tapered/i);
-    // Engraving is built from short, thin strokes and uses black ink only.
-    const engraving = styled("engraving");
-    expect(engraving).toContain("short, thin, finely cut strokes");
-    expect(engraving).toContain("100% black ink only");
-    expect(engraving).toContain("--no solid black fills");
     expect(styled("tribal")).toContain(
       "sweeping, interlocking solid black forms",
     );
@@ -161,7 +153,7 @@ describe("tattoo style directions", () => {
         colorMix: "custom",
         inkColors: [...inks],
       });
-      if (artStyle === "blackwork" || artStyle === "engraving") {
+      if (artStyle === "blackwork") {
         expect(withInks).toBe(styled(artStyle));
         expect(withInks).toContain("black ink only");
         continue;
@@ -181,7 +173,6 @@ describe("tattoo style directions", () => {
       "traditional",
       "watercolor",
       "blackwork",
-      "engraving",
       "japanese",
       "neo_traditional",
       "tribal",

@@ -61,7 +61,6 @@ describe("family design policy", () => {
       [
         "any",
         "blackwork",
-        "engraving",
         "tribal",
         "fine_line",
         "illustrated",

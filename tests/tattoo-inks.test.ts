@@ -178,7 +178,6 @@ describe("tattoo ink palette contract", () => {
       { id: "traditional", label: "Traditional" },
       { id: "watercolor", label: "Watercolor" },
       { id: "blackwork", label: "Blackwork" },
-      { id: "engraving", label: "Engraving" },
       { id: "japanese", label: "Japanese" },
       { id: "neo_traditional", label: "Neo-Traditional" },
       { id: "tribal", label: "Tribal" },

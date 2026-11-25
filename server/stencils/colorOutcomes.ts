@@ -14,21 +14,24 @@ function readMetadata(prompt: string): Record<string, unknown> | undefined {
     return undefined;
   }
 }
-function expectedCount(raw: Record<string, unknown>): number | undefined {
-  if (raw.mode === "ai" && raw.version === 1) return 4;
-  return undefined;
+/** One outcome per kept design: up to the four quadrants of a sheet (new jobs keep two). */
+const MAX_OUTCOMES = 4;
+function isAiMetadata(raw: Record<string, unknown>): boolean {
+  return raw.mode === "ai" && raw.version === 1;
+}
+function validCount(count: number): boolean {
+  return Number.isInteger(count) && count >= 1 && count <= MAX_OUTCOMES;
 }
 export function parseActualColorTreatments(
   prompt: string,
 ): ActualColorTreatment[] | undefined {
   const raw = readMetadata(prompt);
   if (!raw) return undefined;
-  const count = expectedCount(raw),
-    values = raw.optionColorTreatments;
+  const values = raw.optionColorTreatments;
   if (
-    !count ||
+    !isAiMetadata(raw) ||
     !Array.isArray(values) ||
-    values.length !== count ||
+    !validCount(values.length) ||
     values.some((value) => typeof value !== "string" || !treatments.has(value))
   )
     return undefined;
@@ -41,7 +44,8 @@ export function persistActualColorTreatments(
   const raw = readMetadata(prompt);
   if (
     !raw ||
-    expectedCount(raw) !== values.length ||
+    !isAiMetadata(raw) ||
+    !validCount(values.length) ||
     values.some((value) => !treatments.has(value))
   )
     throw new Error("color_outcomes_invalid");
