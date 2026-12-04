@@ -179,7 +179,6 @@ describe("tattoo ink palette contract", () => {
       { id: "watercolor", label: "Watercolor" },
       { id: "blackwork", label: "Blackwork" },
       { id: "japanese", label: "Japanese" },
-      { id: "neo_traditional", label: "Neo-Traditional" },
       { id: "tribal", label: "Tribal" },
     ]);
     expect(() => parseCatalogFilters({ colorMix: "custom" })).toThrow(

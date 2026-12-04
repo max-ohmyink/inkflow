@@ -65,7 +65,6 @@ describe("family design policy", () => {
         "fine_line",
         "illustrated",
         "japanese",
-        "neo_traditional",
         "old_school",
         "traditional",
         "watercolor",

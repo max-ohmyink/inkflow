@@ -19,7 +19,6 @@ import {
 const PICKABLE_STYLE_IDS = [
   "fine_line",
   "traditional",
-  "neo_traditional",
   "blackwork",
   "tribal",
   "watercolor",

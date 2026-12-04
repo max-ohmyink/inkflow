@@ -18,7 +18,6 @@ export type CatalogArtStyle =
   | "blackwork"
   | "tribal"
   | "japanese"
-  | "neo_traditional"
   | "illustrated"
   | "lettering"
   | "cyber_ornamental";
@@ -55,7 +54,6 @@ const VALID_CATALOG_ART_STYLES = new Set<CatalogArtStyle>([
   "blackwork",
   "tribal",
   "japanese",
-  "neo_traditional",
   // Legacy, parse-only:
   "illustrated",
   "lettering",
@@ -88,7 +86,6 @@ export const CATALOG_STYLE_OPTIONS: readonly {
   { id: "watercolor", label: "Watercolor" },
   { id: "blackwork", label: "Blackwork" },
   { id: "japanese", label: "Japanese" },
-  { id: "neo_traditional", label: "Neo-Traditional" },
   { id: "tribal", label: "Tribal" },
 ] as const;
 

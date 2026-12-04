@@ -25,7 +25,6 @@ export function aiFallbackStyleForArtStyle(
       return "fine_line";
     case "old_school":
     case "traditional":
-    case "neo_traditional":
     case "japanese":
       return "traditional";
     case "blackwork":
@@ -78,12 +77,6 @@ const TRADITIONAL: Direction = {
     "Colors: the traditional limited palette of black, red, yellow and green in flat solid fills, with solid black shading, on a pure white background.",
 };
 
-const NEO_TRADITIONAL: Direction = {
-  look: "Style: ornate neo-traditional tattoo with dramatic, varied line weight (heavy outer contour, fine inner linework), lush dimensional shading and decorative elements such as filigree, ornamental frames, curling leaves, ribbons or jewels arranged around the subject. Painterly depth, elegant curves and a rich, luxurious finish.",
-  color:
-    "Colors: a rich jewel-tone palette that suits the subject, blended smoothly with soft gradients, glowing highlights and deep shadows, on a pure white background.",
-};
-
 /**
  * Pure blackwork: 100% black ink, but not necessarily heavy. Line weight can range from fine,
  * precise lines to solid black areas. No tribal motifs (that is its own style).
@@ -118,8 +111,6 @@ function directionFor(artStyle: CatalogArtStyle | undefined): Direction {
   switch (artStyle) {
     case "traditional":
       return TRADITIONAL;
-    case "neo_traditional":
-      return NEO_TRADITIONAL;
     case "blackwork":
       return BLACKWORK;
     case "tribal":

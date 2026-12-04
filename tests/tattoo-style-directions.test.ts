@@ -16,7 +16,6 @@ import { tattooInkScreenPalette } from "../shared/tattoo-inks";
 
 const STYLED = [
   "traditional",
-  "neo_traditional",
   "blackwork",
   "tribal",
   "watercolor",
@@ -53,7 +52,6 @@ describe("tattoo style directions", () => {
       { id: "watercolor", label: "Watercolor" },
       { id: "blackwork", label: "Blackwork" },
       { id: "japanese", label: "Japanese" },
-      { id: "neo_traditional", label: "Neo-Traditional" },
       { id: "tribal", label: "Tribal" },
     ]);
     for (const artStyle of [...STYLED, ...DEFAULT_LOOK, "any"]) {
@@ -63,7 +61,13 @@ describe("tattoo style directions", () => {
       catalogFilterSummary(parseCatalogFilters({ artStyle: "illustrated" })),
     ).toContain("Playful line art");
     // Removed styles are gone completely and no longer parse.
-    for (const removed of ["new-school", "cartoon", "minimalism", "dotwork"]) {
+    for (const removed of [
+      "neo_traditional",
+      "new-school",
+      "cartoon",
+      "minimalism",
+      "dotwork",
+    ]) {
       expect(() => parseCatalogFilters({ artStyle: removed })).toThrow(
         "invalid_catalog_filters",
       );
@@ -100,7 +104,6 @@ describe("tattoo style directions", () => {
   it("gives every restored style its own sophisticated direction", () => {
     const key: Record<(typeof STYLED)[number], string> = {
       traditional: "classic American traditional tattoo flash at master level",
-      neo_traditional: "ornate neo-traditional tattoo",
       blackwork: "blackwork tattoo rendered entirely in 100% black ink",
       tribal: "bold tribal tattoo",
       watercolor: "artistic watercolor tattoo",
@@ -174,7 +177,6 @@ describe("tattoo style directions", () => {
       "watercolor",
       "blackwork",
       "japanese",
-      "neo_traditional",
       "tribal",
       "illustrated",
     ]);

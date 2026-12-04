@@ -9,7 +9,6 @@ export const ALLOWED_FAMILY_ART_STYLE_IDS = [
   "watercolor",
   "blackwork",
   "japanese",
-  "neo_traditional",
   "tribal",
   "illustrated",
 ] as const satisfies readonly CatalogArtStyle[];
